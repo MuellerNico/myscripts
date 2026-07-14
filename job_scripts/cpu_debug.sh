@@ -1,17 +1,19 @@
 #!/bin/bash
 
 #SBATCH --job-name=sphexa-cpu-debug
-#SBATCH --output=logs/sphexa-cpu-debug-%j.out
-#SBATCH --error=logs/sphexa-cpu-debug-%j.err
+#SBATCH --output=/cluster/home/nicolmueller/workspace/logs/sphexa-cpu-debug-%j.out
+#SBATCH --error=/cluster/home/nicolmueller/workspace/logs/sphexa-cpu-debug-%j.err
 
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem-per-cpu=2048
 #SBATCH --time=01:00:00
 
-REPO_ROOT="sphexa"
-BUILD_DIR="build/cpu-debug"
-OUT_DIR="out/debug/$SLURM_JOB_ID"
+WORKSPACE="/cluster/home/nicolmueller/workspace"
+OUT_ROOT="/cluster/work/math/nicolmueller/out"
+REPO_ROOT="$WORKSPACE/sphexa"
+BUILD_DIR="$WORKSPACE/build/cpu-debug"
+OUT_DIR="$OUT_ROOT/debug/$SLURM_JOB_ID"
 EXECUTABLE="$BUILD_DIR/main/src/sphexa/sphexa"
 
 module load stack/.2025-06-silent stack/2025-06
@@ -51,9 +53,9 @@ export ASAN_OPTIONS=detect_leaks=0:abort_on_error=1:halt_on_error=1
 export UBSAN_OPTIONS=print_stacktrace=1:abort_on_error=1:halt_on_error=1
 
 $EXECUTABLE \
-    --init sedov-magneto \
+    --init mhd-loop \
     --prop magneto-ve \
-    --glass data/50c.h5 \
+    --glass "$WORKSPACE/data/50c.h5" \
     -n 50 \
     -s 5 \
     -w 5 \

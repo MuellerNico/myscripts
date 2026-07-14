@@ -1,19 +1,21 @@
 #!/bin/bash
 
 #SBATCH --job-name=mhd-rotor
-#SBATCH --output=logs/sphexa-%j.out
-#SBATCH --error=logs/sphexa-%j.err
+#SBATCH --output=/cluster/home/nicolmueller/workspace/logs/sphexa-%j.out
+#SBATCH --error=/cluster/home/nicolmueller/workspace/logs/sphexa-%j.err
 
 #SBATCH --nodes=1
 #SBATCH --ntasks=2
+#SBATCH --gpus-per-node=rtx_4090:2
 #SBATCH --cpus-per-task=8
-#SBATCH --mem-per-cpu=2048
+#SBATCH --mem-per-cpu=1024
 #SBATCH --time=04:00:00
-#SBATCH --gpus=rtx_4090:2
 
-REPO_ROOT="sphexa"
-BUILD_DIR="build/gpu"
-OUT_DIR="out/$SLURM_JOB_ID"
+WORKSPACE="/cluster/home/nicolmueller/workspace"
+OUT_ROOT="/cluster/work/math/nicolmueller/out"
+REPO_ROOT="$WORKSPACE/sphexa"
+BUILD_DIR="$WORKSPACE/build/gpu"
+OUT_DIR="$OUT_ROOT/$SLURM_JOB_ID"
 EXECUTABLE="$BUILD_DIR/main/src/sphexa/sphexa-cuda"
 
 module load stack/.2025-06-silent stack/2025-06
@@ -22,7 +24,7 @@ module load python/3.13.0
 module list
 
 make -C "$BUILD_DIR" clean
-make -C "$BUILD_DIR" -j sphexa-cuda
+make -C "$BUILD_DIR" -j2 sphexa-cuda
 
 mkdir -p $OUT_DIR
 
@@ -31,13 +33,15 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 ARGS=(
     --init mhd-rotor
     --prop magneto-ve
-    --glass data/30c.h5
+    --glass "$WORKSPACE/data/30c.h5"
     -n 240
     -s 0.16
-    -w 0.15
-    -f x,y,z,rho,h,Bx,By,Bz,alpha_B,divB
+    -w 0.01
+    -f x,y,z,x_m1,y_m1,z_m1,h,m,temp,du_m1,alpha,vx,vy,vz,Bx,By,Bz,dBx,dBy,dBz,dBx_m1,dBy_m1,dBz_m1,psi_ch,d_psi_ch,d_psi_ch_m1,divv,curlv,rho,p,nc,divB,curlB_x,curlB_y,curlB_z,gradB_norm
     -o "$OUT_DIR/dump.h5"
     -op "$OUT_DIR/profile"
+    --avclean
+    --resistivity SLR
 )
 
 # log metadata
@@ -49,11 +53,11 @@ ARGS=(
 } >> "$OUT_DIR/info.log"
 
 # run
-$EXECUTABLE "${ARGS[@]}"
+srun --cpu-bind=cores --gpu-bind=single:1 $EXECUTABLE "${ARGS[@]}"
 
 # Post-run metadata + plotting
 python "$REPO_ROOT/scripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
 python "$REPO_ROOT/scripts/plot_constants.py" "$OUT_DIR/constants.txt"
-# python "$REPO_ROOT/scripts/plot_profile.py" "logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
+# python "$REPO_ROOT/scripts/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
 python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --field Pmag --cmap jet --contours 30
 python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --field magneto::alpha_B --cmap viridis

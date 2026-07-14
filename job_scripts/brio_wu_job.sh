@@ -1,19 +1,21 @@
 #!/bin/bash
 
 #SBATCH --job-name=brio-wu
-#SBATCH --output=logs/sphexa-%j.out
-#SBATCH --error=logs/sphexa-%j.err
+#SBATCH --output=/cluster/home/nicolmueller/workspace/logs/sphexa-%j.out
+#SBATCH --error=/cluster/home/nicolmueller/workspace/logs/sphexa-%j.err
 
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
+#SBATCH --gpus-per-node=rtx_4090:1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem-per-cpu=2048
-#SBATCH --time=04:00:00
-#SBATCH --gpus=rtx_4090:1
+#SBATCH --mem-per-cpu=1024
+#SBATCH --time=02:00:00
 
-REPO_ROOT="sphexa"
-BUILD_DIR="build/gpu"
-OUT_DIR="out/$SLURM_JOB_ID"
+WORKSPACE="/cluster/home/nicolmueller/workspace"
+OUT_ROOT="/cluster/work/math/nicolmueller/out"
+REPO_ROOT="$WORKSPACE/sphexa"
+BUILD_DIR="$WORKSPACE/build/gpu"
+OUT_DIR="$OUT_ROOT/$SLURM_JOB_ID"
 EXECUTABLE="$BUILD_DIR/main/src/sphexa/sphexa-cuda"
 
 module load stack/.2025-06-silent stack/2025-06
@@ -21,8 +23,8 @@ module load gcc/12.2.0 cmake/3.30.5 cuda/12.6.2 openmpi/4.1.7 hdf5/1.14.5
 module load python/3.13.0
 module list
 
-make -C "$BUILD_DIR" clean
-make -C "$BUILD_DIR" -j sphexa-cuda
+# make -C "$BUILD_DIR" clean
+# make -C "$BUILD_DIR" -j4 sphexa-cuda
 
 mkdir -p $OUT_DIR
 
@@ -31,30 +33,31 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 ARGS=(
     --init brio-wu
     --prop magneto-ve
-    --glass data/30c.h5
-    -n 60
+    --glass "$WORKSPACE/data/30c.h5"
+    # thin-box init: -n 120 -> 960 particles across x in [-2,0], ~Wissing's 1024x24x24
+    -n 120
     -s 0.21
     -w 0.2
-    --wextra 0.005,0.1
-    -f x,y,z,rho,h,Bx,By,Bz,alpha_B,vx,vy,vz,u,p,divB
+    --wextra 0.0,0.1
+    -f x,y,z,x_m1,y_m1,z_m1,h,m,temp,du_m1,alpha,vx,vy,vz,Bx,By,Bz,dBx,dBy,dBz,dBx_m1,dBy_m1,dBz_m1,psi_ch,d_psi_ch,d_psi_ch_m1,divv,curlv,rho,p,nc,divB,curlB_x,curlB_y,curlB_z,gradB_norm
     -o "$OUT_DIR/dump.h5"
     -op "$OUT_DIR/profile"
-    --resisitivity SLR
+    --resistivity 0.0
 )
 
 # log metadata
 {
-    echo "Simulation: Brio-Wu"
+    echo "Simulation: Brio-Wu no resistivity"
     echo "start: $(date -Iseconds)"
     echo "slurm: $SLURM_JOB_ID"
     echo "command: $EXECUTABLE ${ARGS[*]}"
 } >> "$OUT_DIR/info.log"
 
 # run
-$EXECUTABLE "${ARGS[@]}"
+srun --cpu-bind=cores --gpu-bind=single:1 "$EXECUTABLE" "${ARGS[@]}"
 
 # Post-run metadata + plotting
 python "$REPO_ROOT/scripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
 python "$REPO_ROOT/scripts/plot_constants.py" "$OUT_DIR/constants.txt"
 python "$REPO_ROOT/scripts/plot_shocktube.py" "$OUT_DIR/dump.h5" --all
-# python "$REPO_ROOT/scripts/plot_profile.py" "logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
+# python "$REPO_ROOT/scripts/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"

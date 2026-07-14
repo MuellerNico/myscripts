@@ -1,8 +1,8 @@
 #!/bin/bash
 
 #SBATCH --job-name=sphexa-gpu-debug
-#SBATCH --output=logs/sphexa-gpu-debug-%j.out
-#SBATCH --error=logs/sphexa-gpu-debug-%j.err
+#SBATCH --output=/cluster/home/nicolmueller/workspace/logs/sphexa-gpu-debug-%j.out
+#SBATCH --error=/cluster/home/nicolmueller/workspace/logs/sphexa-gpu-debug-%j.err
 
 #SBATCH --gpus=rtx_4090:1
 #SBATCH --ntasks=1
@@ -10,9 +10,11 @@
 #SBATCH --mem-per-cpu=4096
 #SBATCH --time=01:00:00
 
-REPO_ROOT="sphexa"
-BUILD_DIR="build/gpu-debug"
-OUT_DIR="out/debug/$SLURM_JOB_ID"
+WORKSPACE="/cluster/home/nicolmueller/workspace"
+OUT_ROOT="/cluster/work/math/nicolmueller/out"
+REPO_ROOT="$WORKSPACE/sphexa"
+BUILD_DIR="$WORKSPACE/build/gpu-debug"
+OUT_DIR="$OUT_ROOT/debug/$SLURM_JOB_ID"
 EXECUTABLE="$BUILD_DIR/main/src/sphexa/sphexa-cuda"
 
 module load stack/.2025-06-silent stack/2025-06
@@ -56,14 +58,14 @@ TOOL=${TOOL:-memcheck}
 # --print-limit prevents truncation when many errors fire.
 compute-sanitizer \
     --tool "$TOOL" \
-    --launch-timeout 120 \
-    --report-api-errors all \
-    --print-limit 200 \
+    --launch-timeout 600 \
+    --report-api-errors no \
+    --print-limit 0 \
     --error-exitcode 42 \
     "$EXECUTABLE" \
-    --init kelvin-helmholtz-magneto \
+    --init sedov-magneto \
     --prop magneto-ve \
-    --glass data/30c.h5 \
+    --glass "$WORKSPACE/data/30c.h5" \
     -n 30 \
     -s 5 \
     -w 5 \
