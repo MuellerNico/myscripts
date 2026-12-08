@@ -34,7 +34,7 @@ ARGS=(
     -n 250
     -s 0.021
     -w 0.02
-    -f x,y,z,rho,h,vx,vy,vz,u,Bx,By,Bz,divB
+    -f x,y,z,rho,h,vx,vy,vz,u,Bx,By,Bz,divB,gradB_norm,dB_diss_x,dB_diss_y,dB_diss_z,du_diss
     -o "$OUT_DIR/dump.h5"
     -op "$OUT_DIR/profile"
     --resistivity SLR

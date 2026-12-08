@@ -5,11 +5,11 @@
 #SBATCH --error=/cluster/home/nicolmueller/workspace/logs/sphexa-%j.err
 
 #SBATCH --nodes=1
-#SBATCH --ntasks=4
-#SBATCH --gpus-per-node=rtx_4090:4
+#SBATCH --ntasks=2
+#SBATCH --gpus-per-node=rtx_4090:2
 #SBATCH --cpus-per-task=8
 #SBATCH --mem-per-cpu=2048
-#SBATCH --time=00:30:00
+#SBATCH --time=00:25:00
 
 WORKSPACE="/cluster/home/nicolmueller/workspace"
 OUT_ROOT="/cluster/work/math/nicolmueller/out"
@@ -24,7 +24,7 @@ module load python/3.13.0
 module list
 
 # make -C "$BUILD_DIR" clean
-make -C "$BUILD_DIR" -j4 sphexa-cuda
+# make -C "$BUILD_DIR" -j4 sphexa-cuda
 
 mkdir -p $OUT_DIR
 
@@ -32,15 +32,17 @@ export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 ARGS=(
     --init sedov
-    --prop magneto-ve
+    --prop ve
     --glass "$WORKSPACE/data/50c.h5"
     -n 250
-    -s 0.021
-    -w 0.02
-    -f x,y,z,x_m1,y_m1,z_m1,h,m,temp,du_m1,alpha,vx,vy,vz,Bx,By,Bz,dBx,dBy,dBz,dBx_m1,dBy_m1,dBz_m1,psi_ch,d_psi_ch,d_psi_ch_m1,divv,curlv,rho,p,nc,divB,curlB_x,curlB_y,curlB_z,gradB_norm
+    -s 0.02
+    -w 0.001 # 20 frames
+    # --resistivity 0.5
+    --wextra 0.0
+    -f x,y,z,h,rho #,Bx,By,Bz
+    # -f x,y,z,x_m1,y_m1,z_m1,h,m,temp,du_m1,alpha,vx,vy,vz,Bx,By,Bz,dBx,dBy,dBz,dBx_m1,dBy_m1,dBz_m1,psi_ch,d_psi_ch,d_psi_ch_m1,divv,curlv,rho,p,u,nc,divB,curlB_x,curlB_y,curlB_z,gradB_norm,dB_diss_x,dB_diss_y,dB_diss_z,du_diss
     -o "$OUT_DIR/dump.h5"
     -op "$OUT_DIR/profile"
-    --resistivity SLR
 )
 
 # log metadata
@@ -58,5 +60,7 @@ srun --cpu-bind=cores --gpu-bind=single:1 $EXECUTABLE "${ARGS[@]}"
 python "$REPO_ROOT/scripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
 python "$REPO_ROOT/scripts/plot_constants.py" "$OUT_DIR/constants.txt"
 python "$REPO_ROOT/scripts/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
-python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap bone_r
-# python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --field magneto::alpha_B --cmap viridis
+python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap gray_r
+python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap gray_r --field p
+python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap gray_r --field Pmag
+python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap gray_r --field KE
