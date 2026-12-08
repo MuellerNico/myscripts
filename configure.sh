@@ -3,8 +3,9 @@ module load stack/.2025-06-silent stack/2025-06
 module load gcc/12.2.0 cmake/3.30.5 openmpi/4.1.7 hdf5/1.14.5 cuda/12.6.2
 module list
 
-REPO_ROOT="sphexa"
-BUILD_DIR="build"
+WORKSPACE="/cluster/home/nicolmueller/workspace"
+REPO_ROOT="$WORKSPACE/sphexa"
+BUILD_DIR="$WORKSPACE/build/gpu"
 
 rm -rf "$BUILD_DIR/cpu" "$BUILD_DIR/cpu-debug" "$BUILD_DIR/gpu" "$BUILD_DIR/gpu-debug"
 
