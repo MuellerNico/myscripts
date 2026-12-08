@@ -5,7 +5,7 @@ module list
 
 WORKSPACE="/cluster/home/nicolmueller/workspace"
 REPO_ROOT="$WORKSPACE/sphexa"
-BUILD_DIR="$WORKSPACE/build/gpu"
+BUILD_DIR="$WORKSPACE/build"
 
 rm -rf "$BUILD_DIR/cpu" "$BUILD_DIR/cpu-debug" "$BUILD_DIR/gpu" "$BUILD_DIR/gpu-debug"
 
