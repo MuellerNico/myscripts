@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Animated GIFs over a step range, for slice or shocktube plots.
 
-Reuses the `compute_*` / `render_*` / `shared_*` helpers from `plot_slice.py`
-and `plot_shocktube.py`. Slice grids (the expensive step) are computed in
+Reuses the compute/render helpers from `plot_slice.py` and
+`plot_shocktube.py`. Slice grids (the expensive step) are computed in
 parallel; frame rendering is cheap and serial. Ranges longer than `--max-frames`
 (default 100) are subsampled by striding.
 """
@@ -59,13 +59,17 @@ def _slice_worker(args):
 
 
 def make_slice_gif(fname, start, end, field='rho', resolution=256,
-                   slice_axis='z', slice_pos=0.0, title=None,
+                   slice_axis='z', slice_pos=None, title=None,
                    vmin=None, vmax=None, cmap='bone_r',
                    n_workers=None, max_frames=100):
     if n_workers is None:
         n_workers = min(cpu_count(), 16)
+    opt = plot_slice.Opts(field=field, resolution=resolution,
+                          slice_axis=slice_axis, slice_pos=slice_pos,
+                          title=title, vmin=vmin, vmax=vmax, cmap=cmap,
+                          layout=(1, 1))
     steps = _stride(start, end, max_frames)
-    work = [(fname, s, field, resolution, slice_axis, slice_pos) for s in steps]
+    work = [(fname, s, opt) for s in steps]
 
     print(f"Computing {len(steps)} slice grids using {n_workers} workers...")
     grids_by_step = {}
@@ -75,18 +79,19 @@ def make_slice_gif(fname, start, end, field='rho', resolution=256,
             print(f"  [{i + 1}/{len(steps)}] Step {g['step']} done", flush=True)
 
     ordered = [grids_by_step[s] for s in steps]
-    vmin, vmax = plot_slice.shared_ranges(ordered, vmin, vmax)
+    vmin, vmax = plot_slice.shared_ranges(ordered, opt)
     print(f"Shared {field} scale: [{vmin:.6f}, {vmax:.6f}]")
 
     print("Rendering frames and assembling GIF...")
-    frames = [_fig_to_frame(plot_slice.render_slice(g, slice_axis, slice_pos,
-                                                    title, vmin, vmax, cmap))
+    # one frame per step, each a single-panel figure on the shared color scale
+    frames = [_fig_to_frame(plot_slice.render([g], opt, vmin, vmax))
               for g in ordered]
 
     outdir = os.path.dirname(os.path.abspath(fname))
     short = field.split('::')[-1]
+    pos_tag = plot_slice._pos_tag(ordered, slice_axis)
     outname = os.path.join(outdir,
-                           f"slice_{short}_steps{start}-{end}_{slice_axis}{slice_pos:+.4f}.gif")
+                           f"slice_{short}_steps{start}-{end}_{pos_tag}.gif")
     _save_gif(frames, outname)
 
 
@@ -101,6 +106,9 @@ def make_shocktube_gif(fname, start, end, y0=None, z0=None, thickness=None,
                        n_workers=None, max_frames=100):
     if n_workers is None:
         n_workers = min(cpu_count(), 16)
+    # every frame is a distinct dump time, so disk-caching the references would
+    # just litter the cache dir with single-use solutions
+    plot_shocktube.briowu_reference.set_cache_dir(False)
     steps = _stride(start, end, max_frames)
     work = [(fname, s, y0, z0, thickness) for s in steps]
 
@@ -152,8 +160,8 @@ if __name__ == "__main__":
                     help='Field to plot (raw or derived; default: rho)')
     ps.add_argument('--axis', choices=['x', 'y', 'z'], default='z',
                     help='Axis normal to the slice plane (default: z)')
-    ps.add_argument('--pos', type=float, default=0.0,
-                    help='Position along the slice axis (default: 0.0)')
+    ps.add_argument('--pos', type=float, default=None,
+                    help='Position along the slice axis (default: the box midplane)')
     ps.add_argument('-r', '--resolution', type=int, default=256,
                     help='Interpolation grid resolution per side (default: 256)')
     ps.add_argument('--title', default=None,
