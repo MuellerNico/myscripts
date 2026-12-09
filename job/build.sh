@@ -9,8 +9,9 @@
 #SBATCH --mem-per-cpu=2048
 #SBATCH --time=00:20:00
 
-REPO_ROOT="sphexa"
-BUILD_DIR="build/gpu"
+WORKSPACE="/cluster/home/nicolmueller/workspace"
+REPO_ROOT="$WORKSPACE/sphexa"
+BUILD_DIR="$WORKSPACE/build/gpu"
 EXECUTABLE="$BUILD_DIR/main/src/sphexa/sphexa-cuda"
 
 module load stack/.2025-06-silent stack/2025-06

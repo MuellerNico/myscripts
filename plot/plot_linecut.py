@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Plot 1D line cuts of any (raw or derived) field, overlaying multiple files."""
+"""Plot 1D line cuts of any (raw or derived) field, overlaying multiple files.
+
+Overlaid files take their color by argument position from the shared
+categorical scheme palette (_h5_common.SCHEME_ORDER: a05, SLR, SLRB, SLRB2),
+so a scheme keeps one color across every plotting script.
+"""
 
 import h5py
 import numpy as np
@@ -11,7 +16,10 @@ import os
 import sys
 import argparse
 
-from _h5_common import print_metadata, get_nsteps, resolve_field
+from _h5_common import (print_metadata, get_nsteps, resolve_field,
+                        read_domain, CLEAN_FONT, apply_clean_style, scheme_colors,
+                        scheme_label, apply_sci_ticks, apply_log_ticks,
+                        SCHEME_ORDER)
 from plot_slice import cubic_spline_3d
 
 # cut axis -> the two perpendicular axes (in x<y<z order, matching --pos)
@@ -34,9 +42,14 @@ def read_line_data(fname, step, field, axis, pos, n_samples, scatter):
         s = f[key]
         if "h" not in s:
             sys.exit(f"Error: 'h' not in {fname}:{key}; line cuts need smoothing lengths")
+        dom = read_domain(s)
+        if pos is None:
+            pos = [float(dom.centre[dom.index(a)]) for a in (a1, a2)]
         xs = np.asarray(s[axis])
-        d1 = np.asarray(s[a1]) - pos[0]
-        d2 = np.asarray(s[a2]) - pos[1]
+        # periodic wrap: a line on the boundary of a [0, L] box keeps the full
+        # kernel support instead of half of it
+        d1 = dom.offset(np.asarray(s[a1]) - pos[0], a1)
+        d2 = dom.offset(np.asarray(s[a2]) - pos[1], a2)
         h = np.asarray(s["h"])
         values, label = resolve_field(s, field)
         time_val = s.attrs["time"][0]
@@ -51,11 +64,12 @@ def read_line_data(fname, step, field, axis, pos, n_samples, scatter):
                  f"{a1}={pos[0]}, {a2}={pos[1]} in {fname}")
     xs, perp2, h, values = xs[mask], perp2[mask], h[mask], values[mask]
 
-    si = np.linspace(xs.min(), xs.max(), n_samples)
+    ia = dom.index(axis)
+    si = np.linspace(dom.lo[ia], dom.hi[ia], n_samples)
     num = np.zeros(n_samples)
     den = np.zeros(n_samples)
     for i, x0 in enumerate(si):
-        r = np.sqrt((xs - x0)**2 + perp2)
+        r = np.sqrt(dom.offset(xs - x0, axis)**2 + perp2)
         w = cubic_spline_3d(r / h)
         den[i] = w.sum()
         num[i] = (w * values).sum()
@@ -63,7 +77,8 @@ def read_line_data(fname, step, field, axis, pos, n_samples, scatter):
     ok = den > 0
     line[ok] = num[ok] / den[ok]
 
-    out = {'time': time_val, 'label': label, 'si': si, 'line': line}
+    out = {'time': time_val, 'label': label, 'pos': tuple(pos),
+           'si': si, 'line': line}
     if scatter:
         # tighter slab than the interpolation mask so perpendicular structure
         # doesn't masquerade as noise in the raw samples
@@ -71,6 +86,17 @@ def read_line_data(fname, step, field, axis, pos, n_samples, scatter):
         out['sx'] = xs[near]
         out['sv'] = values[near]
     return out
+
+
+# Overlaid files can sit at different cut positions (each box's own midpoint),
+# so name the position only when they agree. Returns (title text, filename tag).
+def _pos_labels(runs, a1, a2):
+    pos = {r['pos'] for r in runs}
+    if len(pos) == 1:
+        p1, p2 = pos.pop()
+        return (f"{a1}={p1:+.4f}, {a2}={p2:+.4f}",
+                f"{a1}{p1:+.4f}_{a2}{p2:+.4f}")
+    return "box midpoint", f"{a1}{a2}mid"
 
 
 # Default legend label: last two path components, so identical dump names in
@@ -91,6 +117,8 @@ if __name__ == "__main__":
             "  %(prog)s dump.h5 --field curlBmag --pos 0.3125 0 --step 10\n"
             "  %(prog)s a.h5 b.h5 --field magneto::By --labels 'low AR','high AR'\n"
             "  %(prog)s a.h5 a.h5 --step 0,20 --scatter         Same file, two steps, raw particles\n"
+            "\nRun colors are positional: pass the dumps in the order "
+            f"{', '.join(SCHEME_ORDER)}.\n"
         ),
     )
     parser.add_argument("files", nargs="+", help="HDF5 input file(s); multiple files overlay")
@@ -103,13 +131,14 @@ if __name__ == "__main__":
                         help="Field to plot (raw dataset name or derived; default: rho)")
     parser.add_argument("--axis", choices=["x", "y", "z"], default="x",
                         help="Axis the cut runs along (default: x)")
-    parser.add_argument("--pos", nargs=2, type=float, default=[0.0, 0.0],
+    parser.add_argument("--pos", nargs=2, type=float, default=None,
                         metavar=("P1", "P2"),
                         help="Cut position on the two perpendicular axes, in x<y<z "
-                             "order (default: 0 0)")
+                             "order (default: the box midpoint of each)")
     parser.add_argument("--labels", default=None,
-                        help="Comma-separated legend labels, one per file "
-                             "(default: dir/filename + time)")
+                        help="Comma-separated legend labels, one per file (default: "
+                             f"the scheme name for that position, "
+                             f"{'/'.join(SCHEME_ORDER)}, then dir/filename; + time)")
     parser.add_argument("-n", "--samples", type=int, default=512,
                         help="Sample points along the line (default: 512)")
     parser.add_argument("--scatter", action="store_true",
@@ -121,8 +150,15 @@ if __name__ == "__main__":
                         help="Plot title (default: field label + cut position)")
     parser.add_argument("-o", "--output", default=None,
                         help="Output PNG path (default: next to the first input file)")
+    parser.add_argument("--clean", action="store_true",
+                        help="Publish mode for thesis figures: save PDF instead of PNG, "
+                             "drop the title (it goes in the caption), and render text "
+                             f"in {CLEAN_FONT} (CLEAN_FONT in _h5_common.py).")
 
     args = parser.parse_args()
+
+    if args.clean:
+        apply_clean_style()
 
     if args.info:
         for f in args.files:
@@ -145,29 +181,35 @@ if __name__ == "__main__":
     else:
         labels = None
 
+    a1, a2 = _PERP_AXES[args.axis]
     runs = [read_line_data(f, st, args.field, args.axis, args.pos,
                            args.samples, args.scatter)
             for f, st in zip(args.files, steps)]
     if labels is None:
-        labels = [f"{_default_label(f)} (t={r['time']:.4f})"
-                  for f, r in zip(args.files, runs)]
+        # the time stays in the label: the same file at two steps is a valid
+        # overlay, and there the positional scheme name doesn't distinguish them
+        labels = [f"{(scheme_label(k) if len(runs) > 1 else None) or _default_label(f)}"
+                  f" (t={r['time']:.4f})"
+                  for k, (f, r) in enumerate(zip(args.files, runs))]
 
     fig, ax = plt.subplots(figsize=(8, 5))
-    for r, lbl in zip(runs, labels):
-        (ln,) = ax.plot(r['si'], r['line'], lw=1.2, label=lbl)
+    for r, lbl, c in zip(runs, labels, scheme_colors(len(runs))):
+        ax.plot(r['si'], r['line'], lw=1.2, color=c, label=lbl)
         if args.scatter:
-            ax.scatter(r['sx'], r['sv'], s=2, color=ln.get_color(),
+            ax.scatter(r['sx'], r['sv'], s=2, color=c,
                        alpha=0.3, linewidths=0, rasterized=True)
     if args.log:
         ax.set_yscale('log')
-    a1, a2 = _PERP_AXES[args.axis]
     ax.set_xlabel(args.axis)
     ax.set_ylabel(runs[0]['label'])
-    header = args.title if args.title is not None else runs[0]['label']
-    ax.set_title(f"{header} along {args.axis} "
-                 f"({a1}={args.pos[0]:+.4f}, {a2}={args.pos[1]:+.4f})")
+    apply_sci_ticks(ax)
+    apply_log_ticks(ax)
+    if not args.clean:
+        header = args.title if args.title is not None else runs[0]['label']
+        ax.set_title(f"{header} along {args.axis} "
+                     f"({_pos_labels(runs, a1, a2)[0]})")
     ax.grid(alpha=0.3)
-    ax.legend(fontsize=9)
+    ax.legend()
     plt.tight_layout()
 
     if args.output is not None:
@@ -175,7 +217,8 @@ if __name__ == "__main__":
     else:
         outdir = os.path.dirname(os.path.abspath(args.files[0]))
         short = args.field.split('::')[-1]
+        ext = 'pdf' if args.clean else 'png'
         outname = os.path.join(outdir, f"linecut_{short}_step{steps[0]}_{args.axis}"
-                                       f"_{a1}{args.pos[0]:+.4f}_{a2}{args.pos[1]:+.4f}.png")
-    fig.savefig(outname, dpi=150, bbox_inches='tight')
+                                       f"_{_pos_labels(runs, a1, a2)[1]}.{ext}")
+    fig.savefig(outname, dpi=300 if args.clean else 150, bbox_inches='tight')
     print(f"Saved: {outname}")
