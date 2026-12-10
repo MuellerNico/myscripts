@@ -59,7 +59,7 @@ FIELDS+=,dvxdx,dvxdy,dvxdz,dvydx,dvydy,dvydz,dvzdx,dvzdy,dvzdz
 ARGS=(
     "${INIT[@]}"
     --prop magneto-dynamo-ve
-    --resistivity SLR # dB Jacobian only allocated for SLR-family schemes
+    --ar-recon vanleer
     -s 100.0
     -w 1.0
     --duration 28200 # wall-clock limit [s], writes a final dump before SLURM kills the job

@@ -46,7 +46,7 @@ ARGS=(
     -s 5.1
     -w 5.0
     --wextra 0.0,0.25,0.5,1.0,1.5,2.0
-    # --resistivity SLRB
+    # --ar-mod 1
     # --no-slr
     -f x,y,z,x_m1,y_m1,z_m1,h,m,temp,du_m1,alpha,vx,vy,vz,Bx,By,Bz,dBx,dBy,dBz,dBx_m1,dBy_m1,dBz_m1,psi_ch,d_psi_ch,d_psi_ch_m1,divv,curlv,rho,p,u,nc,divB,curlB_x,curlB_y,curlB_z,gradB_norm,dB_diss_x,dB_diss_y,dB_diss_z,du_diss
     -o "$OUT_DIR/dump.h5"

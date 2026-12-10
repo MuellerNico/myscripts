@@ -44,7 +44,7 @@ ARGS=(
     --glass "$WORKSPACE/data/30c.h5"
     --no-slr
     # --avswitches
-    --resistivity switch
+    --ar-recon none --ar-alpha switch
     -n 90
     -s 20.0
     -w 20.0

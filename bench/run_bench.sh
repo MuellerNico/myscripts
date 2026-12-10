@@ -6,7 +6,7 @@
 # Usage: sbatch [slurm opts] bench/run_bench.sh <RUN_NAME> <CONFIG_FILE> [RESISTIVITY]
 #   CONFIG_FILE: one line per run, format: INIT PROP N NTASKS NGPUS NODES
 #   RESISTIVITY: "SLR" or a numeric constant alpha_B (default SLR, matching sphexa's own default).
-#                Ignored by the hydro rows, which do not read --resistivity.
+#                A number maps to --ar-recon none --ar-alpha <number>. Ignored by the hydro rows.
 #
 # The job's SLURM allocation must be large enough for the biggest run in the
 # config file. Smaller runs use a subset via srun --ntasks/--nodes/--gpus-per-node.
@@ -18,6 +18,8 @@
 RUN_NAME="${1:?Usage: sbatch run_bench.sh <RUN_NAME> <CONFIG_FILE> [RESISTIVITY]}"
 CONFIG_FILE="${2:?}"
 RESISTIVITY="${3:-SLR}"
+AR_ARGS=()
+if [[ "$RESISTIVITY" != SLR ]]; then AR_ARGS=(--ar-recon none --ar-alpha "$RESISTIVITY"); fi
 
 WORKSPACE="/cluster/home/nicolmueller/workspace"
 EXECUTABLE="$WORKSPACE/build/gpu/main/src/sphexa/sphexa-cuda"
@@ -46,7 +48,7 @@ while IFS=' ' read -r INIT PROP N NTASKS NGPUS NODES <&3; do
     ARGS=(
         --init "$INIT"
         --prop "$PROP"
-        --resistivity "$RESISTIVITY"
+        "${AR_ARGS[@]}"
         -n "$N"
         -s "$STEPS"
         -w 0
