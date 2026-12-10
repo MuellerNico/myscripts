@@ -55,10 +55,10 @@ ARGS=(
 srun --cpu-bind=cores --gpu-bind=single:1 "$EXECUTABLE" "${ARGS[@]}"
 
 # Post-run metadata + plotting
-python "$REPO_ROOT/scripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
-python "$REPO_ROOT/scripts/plot_constants.py" "$OUT_DIR/constants.txt"
-python "$REPO_ROOT/scripts/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
+python "$WORKSPACE/myscripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
+python "$WORKSPACE/myscripts/plot/plot_constants.py" "$OUT_DIR/constants.txt"
+python "$WORKSPACE/myscripts/plot/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
 
-python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap bone
-python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --field vmag --axis y --cmap viridis
-python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --all --field Bmag --axis y
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --axis y --cmap bone
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field vmag --axis y --cmap viridis
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field Bmag --axis y

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Pakmor+2026 driven subsonic MHD turbulence / small-scale dynamo (see sphexa/pakmor/WORKING_DOC.md)
+# Pakmor+2026 driven subsonic MHD turbulence / small-scale dynamo (see myscripts/pakmor/WORKING_DOC.md)
 # usage: sbatch dynamo_job.sh [N] [RESTART]
 #   N        particles per dimension, multiple of 30 (30c glass): 30, 60, 120, 240 ~ paper 32^3..256^3 (default 60)
 #   RESTART  optional dump to continue from, e.g. /cluster/work/math/nicolmueller/out/<id>/dump.h5:<step>
@@ -81,14 +81,14 @@ ARGS=(
 srun --cpu-bind=cores --gpu-bind=single:1 "$EXECUTABLE" "${ARGS[@]}"
 
 # Post-run metadata + analysis
-python "$REPO_ROOT/scripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
-python "$REPO_ROOT/scripts/plot_constants.py" "$OUT_DIR/constants.txt" --cs 1.0
-python "$REPO_ROOT/scripts/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
+python "$WORKSPACE/myscripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
+python "$WORKSPACE/myscripts/plot/plot_constants.py" "$OUT_DIR/constants.txt" --cs 1.0
+python "$WORKSPACE/myscripts/plot/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
 
-python "$REPO_ROOT/pakmor/analysis/timeseries.py" "$OUT_DIR/constants.txt" --labels "sph-${NSIDE}" \
+python "$WORKSPACE/myscripts/pakmor/analysis/timeseries.py" "$OUT_DIR/constants.txt" --labels "sph-${NSIDE}" \
     --plot "$OUT_DIR/timeseries.png" | tee "$OUT_DIR/timeseries.csv"
-python "$REPO_ROOT/pakmor/analysis/structure.py" "$OUT_DIR/dump.h5" --window 80 100 --save "$OUT_DIR/structure.npz" \
+python "$WORKSPACE/myscripts/pakmor/analysis/structure.py" "$OUT_DIR/dump.h5" --window 80 100 --save "$OUT_DIR/structure.npz" \
     | tee "$OUT_DIR/structure.txt"
 
-python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --field Bmag --axis z --cmap magma
-python "$REPO_ROOT/scripts/plot_slice.py" "$OUT_DIR/dump.h5" --field vmag --axis z --cmap viridis
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --field Bmag --axis z --cmap magma
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --field vmag --axis z --cmap viridis
