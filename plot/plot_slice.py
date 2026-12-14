@@ -5,8 +5,8 @@ Each input is a file with an optional step (final step by default)
 
 Help:    plot_slice.py --help
 Example: plot_slice.py dump.h5 --field magneto::Bx
-Example: plot_slice.py a.h5 0 b.h5 0 a.h5 5 b.h5 5 --field Bmag --layout 2 2 \ 
-            --labels nx=128 nx=256 --label-time --cmap viridis --
+Example: plot_slice.py a.h5 0 b.h5 0 a.h5 5 b.h5 5 --field Bmag --layout 2 2 \\
+            --labels nx=128 nx=256 --label-time --cmap viridis
 """
 
 import h5py
@@ -15,7 +15,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
-from mpl_toolkits.axes_grid1 import ImageGrid
+from mpl_toolkits.axes_grid1 import ImageGrid, make_axes_locatable
 
 matplotlib.rcParams['xtick.direction'] = 'in'
 matplotlib.rcParams['ytick.direction'] = 'in'
@@ -297,29 +297,23 @@ def _format_cbar(cbar, label, log):
 
 
 # Plot a precomputed slice (grid or scatter) and return the figure.
-def render_slice(grids, slice_axis, title,
-                 vmin, vmax, cmap, log=False, point_size=1.0,
-                 n_contours=0, contour_color='black',
-                 fieldline_color='black', fieldline_density=1.0,
-                 fieldline_broken=False, xlim=None, ylim=None, clean=False):
-    ha, va = _PLOT_AXES[slice_axis]
+def render_slice(grids, opt, vmin, vmax):
+    ha, va = _PLOT_AXES[opt.slice_axis]
     time_val = grids['time']
     slice_pos = grids['slice_pos']
-    header = title if title is not None else grids['label']
+    header = opt.title if opt.title is not None else grids['label']
 
     fig, ax = plt.subplots(figsize=(8, 7))
     ax.set_aspect('equal', adjustable='box')
-    im = _draw_panel(ax, grids, vmin, vmax, cmap, log, point_size,
-                     n_contours, contour_color, fieldline_color,
-                     fieldline_density, fieldline_broken, xlim, ylim)
+    im = _draw_panel(ax, grids, opt, vmin, vmax)
     # append_axes tracks the fixed-aspect host axes, so the colorbar stays
     # flush with the plot edge (fig.colorbar(ax=ax) leaves a gap there).
     cax = make_axes_locatable(ax).append_axes("right", size="4%", pad=0.08)
-    _format_cbar(fig.colorbar(im, cax=cax), grids['label'], log)
+    _format_cbar(fig.colorbar(im, cax=cax), grids['label'], opt.log)
     ax.set_xlabel(ha)
     ax.set_ylabel(va)
-    if not clean:
-        ax.set_title(f"{header}, t=[{time_val:.3f}]  ({slice_axis}={slice_pos:+.4f})")
+    if not opt.clean:
+        ax.set_title(f"{header}, t=[{time_val:.3f}]  ({opt.slice_axis}={slice_pos:+.4f})")
         fig.text(0.98, 0.02, f"Resolution: {grids['res_label']}", fontsize=10, ha='right')
     return fig
 
@@ -375,16 +369,10 @@ def _trim_shared_edge_labels(axes, nrows, ncols, n, trim_y):
 # color scale and served by a single colorbar. Panels fill row-major and are
 # tagged with labels (one per panel, or one per column) top right and, with
 # label_time, their time top left.
-def render_panels(grids, slice_axis, title, labels, layout,
-                  label_color, label_time, vmin, vmax, cmap, log=False, point_size=1.0,
-                  n_contours=0, contour_color='black',
-                  fieldline_color='black', fieldline_density=1.0,
-                  fieldline_broken=False, xlim=None, ylim=None, clean=False):
-    ha, va = _PLOT_AXES[slice_axis]
-    nrows, ncols = layout if layout is not None else _auto_layout(len(grids))
-    if nrows * ncols < len(grids):
-        sys.exit(f"Error: --layout {nrows} {ncols} holds {nrows * ncols} panels, "
-                 f"but {len(grids)} panels were given")
+def render_panels(panels, opt, vmin, vmax):
+    ha, va = _PLOT_AXES[opt.slice_axis]
+    nrows, ncols = opt.layout
+    labels = opt.labels
     if labels is not None:
         labels = [labels[k % len(labels)] for k in range(len(panels))]
 
@@ -423,13 +411,19 @@ def render_panels(grids, slice_axis, title, labels, layout,
             ax.xaxis.label.set_visible(True)
             ax.tick_params(labelbottom=True)
 
-    _trim_shared_edge_labels(axes, nrows, ncols, len(grids), trim_y=clean)
+    _trim_shared_edge_labels(axes, nrows, ncols, len(panels), trim_y=opt.clean)
 
-    _format_cbar(fig.colorbar(im, cax=axes.cbar_axes[0]), grids[0]['label'], log)
-    if not clean:
-        header = title if title is not None else grids[0]['label']
-        fig.suptitle(f"{header}  ({_pos_label(grids, slice_axis)})", y=0.99, va='top')
+    _format_cbar(fig.colorbar(im, cax=axes.cbar_axes[0]), panels[0]['label'], opt.log)
+    if not opt.clean:
+        header = opt.title if opt.title is not None else panels[0]['label']
+        fig.suptitle(f"{header}  ({_pos_label(panels, opt.slice_axis)})", y=0.99, va='top')
     return fig
+
+
+def render(panels, opt, vmin, vmax):
+    if len(panels) == 1:
+        return render_slice(panels[0], opt, vmin, vmax)
+    return render_panels(panels, opt, vmin, vmax)
 
 
 # Panels can sit at different planes (each file's own midplane), so name the
@@ -618,8 +612,8 @@ if __name__ == "__main__":
                         help="Contour line color (default: %(default)s)")
     parser.add_argument("--fieldlines", nargs="?", default=None,
                         const="magneto::Bx,magneto::By,magneto::Bz", metavar="FX,FY,FZ",
-                        help="Overlay a streamplot of a vector field on grid plots 
-                             "(e.g. --fieldlines vx,vy,vz). Only the two components 
+                        help="Overlay a streamplot of a vector field on grid plots "
+                             "(e.g. --fieldlines vx,vy,vz). Only the two components "
                              "in the slice plane are used (default: B field)")
     parser.add_argument("--fieldline-color", default=DEFAULT.fieldline_color,
                         help="Field-line streamplot color (default: %(default)s)")
@@ -653,7 +647,7 @@ if __name__ == "__main__":
         panel_sets = [_resolve_steps(panels, parser)]
 
     n_panels = len(panel_sets[0])
-    nrows, ncols = args.layout if args.layout is not None else auto_layout(n_panels)
+    nrows, ncols = args.layout if args.layout is not None else _auto_layout(n_panels)
     if nrows * ncols < n_panels:
         parser.error(f"--layout {nrows} {ncols} holds {nrows * ncols} panels, "
                      f"but {n_panels} panels were given")

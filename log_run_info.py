@@ -10,7 +10,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-from plot/_h5_common import read_domain, resolution_label
+from plot._h5_common import read_domain, resolution_label
 
 
 def format_runtime(seconds: float) -> str:

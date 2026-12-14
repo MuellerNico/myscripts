@@ -69,9 +69,9 @@ srun --cpu-bind=cores --gpu-bind=single:1 "$EXECUTABLE" "${ARGS[@]}"
 python "$WORKSPACE/myscripts/log_run_info.py" "$OUT_DIR/info.log" "$OUT_DIR/dump.h5"
 python "$WORKSPACE/myscripts/plot/plot_constants.py" "$OUT_DIR/constants.txt"
 # python "$WORKSPACE/myscripts/plot/plot_profile.py" "$WORKSPACE/logs/sphexa-$SLURM_JOB_ID.out" --out-dir "$OUT_DIR"
-python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field Bmag --cmap magma -j 4
-python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field vmag --fieldlines vx,vy,vz --cmap viridis -j 4
-python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field dB_diss --cmap viridis -j 4
-python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field dB_diss_rel --cmap viridis -j 4
-python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field mod --cmap viridis -j 4
-python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field du_diss --cmap viridis -j 4
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field Bmag --cmap magma
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field vmag --fieldlines vx,vy,vz --cmap viridis
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field dB_diss --cmap viridis
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field dB_diss_rel --cmap viridis
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field mod --cmap viridis
+python "$WORKSPACE/myscripts/plot/plot_slice.py" "$OUT_DIR/dump.h5" --all --field du_diss --cmap viridis
