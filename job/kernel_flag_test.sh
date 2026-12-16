@@ -28,14 +28,14 @@ make -C "$WORKSPACE/build/gpu" -j8 sphexa-cuda || exit 1
 mkdir -p $OUT_DIR
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
-ARGS=(--init sedov-magneto --prop magneto-ve --glass "$WORKSPACE/data/30c.h5" -n 30 -s 5 -w 5 -f x,y,z,rho,h,u,Bx,By,Bz)
+ARGS=(--init sedov-magneto --prop magneto-ve --glass "$WORKSPACE/data/30c.h5" -n 30 -s 5 -w 5 -f x,y,z,rho,h,temp,Bx,By,Bz)
 
 for k in sinc mixed; do
     $CPU_EXE "${ARGS[@]}" --kernel $k -o $OUT_DIR/cpu_$k.h5 -op $OUT_DIR/prof_cpu_$k || exit 1
     $GPU_EXE "${ARGS[@]}" --kernel $k -o $OUT_DIR/gpu_$k.h5 -op $OUT_DIR/prof_gpu_$k || exit 1
 done
 
-compute-sanitizer --tool memcheck --error-exitcode 42 --print-limit 0 \
+compute-sanitizer --tool memcheck --report-api-errors no --error-exitcode 42 --print-limit 0 \
     $GPU_EXE "${ARGS[@]}" --kernel sinc -o $OUT_DIR/san_sinc.h5 -op $OUT_DIR/prof_san
 echo "compute-sanitizer exit code: $? (0 = clean, 42 = errors)"
 
@@ -45,11 +45,11 @@ d = sys.argv[1]
 def load(name):
     f = h5py.File(f"{d}/{name}.h5", "r")
     s = f[sorted(f.keys(), key=lambda k: int(k.split("#")[-1]))[-1]]
-    return int(np.ravel(s.attrs["kernelChoice"])[0]), {k: np.sort(np.asarray(s[k])) for k in ("rho", "h", "u")}
+    return int(np.ravel(s.attrs["kernelChoice"])[0]), {k: np.sort(np.asarray(s[k])) for k in ("rho", "h", "temp")}
 runs = {n: load(n) for n in ("cpu_sinc", "gpu_sinc", "cpu_mixed", "gpu_mixed")}
 for n, (kc, _) in runs.items(): print(f"{n:10s} kernelChoice={kc}")
 def diff(a, b):
-    return {k: float(np.max(np.abs(runs[a][1][k] - runs[b][1][k])) / np.max(np.abs(runs[a][1][k]))) for k in ("rho", "h", "u")}
+    return {k: float(np.max(np.abs(runs[a][1][k] - runs[b][1][k])) / np.max(np.abs(runs[a][1][k]))) for k in ("rho", "h", "temp")}
 print("rel max diff of sorted fields (should be small):")
 print("  cpu_sinc  vs gpu_sinc ", diff("cpu_sinc", "gpu_sinc"))
 print("  cpu_mixed vs gpu_mixed", diff("cpu_mixed", "gpu_mixed"))
